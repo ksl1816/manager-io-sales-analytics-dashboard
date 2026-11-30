@@ -101,6 +101,10 @@ Only invoices of customers that have a foreign currency are converted. Invoices 
 
 ## 📝 Changelog
 
+### v2.3 — 2026-12-01 (bug fixes)
+- **Fixed (Itemised Analysis):** invoice lines with a price but an empty quantity were counted as 0. They now count as 1 unit, the same as Manager and the Overview total. Itemised totals may rise to match.
+- **Fixed (Net (P&L) only):** only one top-level P&L group is now treated as income (the first one named like Income / Revenue / Sales), so a separate group such as "Other income" is no longer added. Gross is unchanged.
+
 ### v2.2 — 2026-12-01 (optional setting, nothing changes by default)
 - **New, optional:** a **Totals: Gross | Net (P&L)** switch in the top bar. **Gross is the default and works exactly as before.**
 - **Net (P&L)** matches Manager's Profit & Loss statement: only lines posted to income accounts are counted (client funds, recharged fees and expense lines are left out) and tax is removed from tax-inclusive lines using each line's own tax code.
