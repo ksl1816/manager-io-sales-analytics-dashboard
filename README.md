@@ -101,6 +101,9 @@ Only invoices of customers that have a foreign currency are converted. Invoices 
 
 ## 📝 Changelog
 
+### v2.4 — 2026-12-01 (bug fix, Net (P&L) only)
+- **Fixed:** in Net (P&L) mode, tax is now also removed from cash receipts. Manager treats receipt amounts as tax-inclusive unless "amounts are tax exclusive" is ticked; the dashboard now does the same. Gross is unchanged.
+
 ### v2.3 — 2026-12-01 (bug fixes)
 - **Fixed (Itemised Analysis):** invoice lines with a price but an empty quantity were counted as 0. They now count as 1 unit, the same as Manager and the Overview total. Itemised totals may rise to match.
 - **Fixed (Net (P&L) only):** only one top-level P&L group is now treated as income (the first one named like Income / Revenue / Sales), so a separate group such as "Other income" is no longer added. Gross is unchanged.

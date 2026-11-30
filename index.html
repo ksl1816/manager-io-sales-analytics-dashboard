@@ -11,7 +11,7 @@
 ═══════════════════════════════════════════════════ -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors *; form-action 'none'; base-uri 'self';">
 <meta name="referrer" content="no-referrer">
-<title>Sales Analysis — v2.3</title>
+<title>Sales Analysis — v2.4</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1140,7 +1140,7 @@ body {
   </div>
   <div class="hdr-divider"></div>
   <div class="hdr-meta">
-    <span class="hdr-badge badge-version">v2.3</span>
+    <span class="hdr-badge badge-version">v2.4</span>
     <span class="hdr-badge badge-readonly">GET · Read-Only</span>
     <span class="hdr-badge badge-security" onclick="openSecurityModal()" title="View active security checks">
       🔒 Secure
@@ -1222,7 +1222,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>Free tool · Paid custom development</span>
-      <span style="font-family:ui-monospace,monospace">v2.3</span>
+      <span style="font-family:ui-monospace,monospace">v2.4</span>
     </div>
   </div>
 </div>
@@ -1307,7 +1307,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>All checks run client-side, in your browser</span>
-      <span style="font-family:ui-monospace,monospace">v2.3</span>
+      <span style="font-family:ui-monospace,monospace">v2.4</span>
     </div>
   </div>
 </div>
@@ -2006,7 +2006,12 @@ function netLineCounts(ln) {
 }
 /* Net basis only: remove tax from a tax-inclusive line amount. */
 function netOfTax(rec, ln, v) {
-  if (_salesBasis !== 'net' || !_netReady || !rec.item?.amountsIncludeTax || !ln.taxCode) return v;
+  if (_salesBasis !== 'net' || !_netReady || !ln.taxCode) return v;
+  // Invoices/credit notes: tax-inclusive only when amountsIncludeTax is set.
+  // Receipts: tax-inclusive unless amountsAreTaxExclusive is set (Manager's default).
+  const it = rec.item || {};
+  const inclusive = it.issueDate ? !!it.amountsIncludeTax : !it.amountsAreTaxExclusive;
+  if (!inclusive) return v;
   const r = _taxRates[ln.taxCode] || 0;
   return r ? v / (1 + r / 100) : v;
 }
