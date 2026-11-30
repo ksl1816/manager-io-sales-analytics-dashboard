@@ -11,7 +11,7 @@
 ═══════════════════════════════════════════════════ -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors *; form-action 'none'; base-uri 'self';">
 <meta name="referrer" content="no-referrer">
-<title>Sales Analysis — v2.0</title>
+<title>Sales Analysis — v2.1</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1140,7 +1140,7 @@ body {
   </div>
   <div class="hdr-divider"></div>
   <div class="hdr-meta">
-    <span class="hdr-badge badge-version">v2.0</span>
+    <span class="hdr-badge badge-version">v2.1</span>
     <span class="hdr-badge badge-readonly">GET · Read-Only</span>
     <span class="hdr-badge badge-security" onclick="openSecurityModal()" title="View active security checks">
       🔒 Secure
@@ -1222,7 +1222,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>Free tool · Paid custom development</span>
-      <span style="font-family:ui-monospace,monospace">v2.0</span>
+      <span style="font-family:ui-monospace,monospace">v2.1</span>
     </div>
   </div>
 </div>
@@ -1307,7 +1307,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>All checks run client-side, in your browser</span>
-      <span style="font-family:ui-monospace,monospace">v2.0</span>
+      <span style="font-family:ui-monospace,monospace">v2.1</span>
     </div>
   </div>
 </div>
@@ -1686,6 +1686,7 @@ const ALLOWED_API_PREFIXES = [
   '/api4/receipt',
   '/api4/profit-and-loss-statement-account',
   '/api4/customer',
+  '/api4/credit-note',
 ];
 function assertSafePath(path) {
   if (typeof path !== 'string') throw new Error('Invalid path type');
@@ -1908,6 +1909,23 @@ async function loadAllRecords() {
       _plLoaded = false;
     }
 
+    // Customers: find which customers use a foreign currency, so only their
+    // invoices are converted (a leftover exchange rate on a base-currency
+    // invoice must not be applied).
+    try {
+      const custs = await getBatchList('/api4/customer-batch', () => {});
+      indexForeignCustomers(custs);
+    } catch (e) {
+      _custCurrencyLoaded = false; // fall back to previous behaviour
+    }
+
+    // Credit notes reduce sales, as in Manager's own reports.
+    try {
+      const cns = await getBatchList('/api4/credit-note-batch', () => {});
+      for (const cn of cns) items.push(creditNoteAsNegativeInvoice(cn));
+      status.textContent += ` · ${cns.length.toLocaleString()} credit notes`;
+    } catch (e) { /* credit notes unavailable — invoices only */ }
+
     btn.textContent = '↺ Reload';
     btn.disabled = false;
 
@@ -1930,6 +1948,48 @@ let _receiptsLoaded = false;
 let _plAccountKeys = new Set();      // keys/ids of Profit & Loss accounts
 let _accountNameCache = {};          // account uuid → { name, code }
 let _plLoaded = false;
+let _custCurrencyLoaded = false;     // true once customer currencies are known
+let _foreignCustomerKeys = new Set(); // customers that have a foreign currency
+
+/* Record customers that carry a currency (base-currency customers have none). */
+function indexForeignCustomers(list) {
+  _foreignCustomerKeys = new Set();
+  for (const el of list) {
+    const f = el.item && typeof el.item === 'object' ? el.item : el;
+    if (!f.currency) continue;
+    for (const id of [el.key, el.id, f.key, f.id]) if (id) _foreignCustomerKeys.add(id);
+  }
+  _custCurrencyLoaded = true;
+}
+
+/* Should this document's exchange rate be applied? Base-currency customers
+   are never converted, even if an old exchange rate is still saved on it. */
+function shouldConvert(rec) {
+  const rate = Number(rec.item?.exchangeRate) || 0;
+  if (!(rate > 0 && rate !== 1)) return false;
+  const cust = rec.item?.customer;
+  if (_custCurrencyLoaded && cust) return _foreignCustomerKeys.has(cust);
+  return true;
+}
+
+/* A credit note has the same shape as an invoice; flip its line values so it
+   is subtracted everywhere invoices are added. */
+function creditNoteAsNegativeInvoice(cn) {
+  const it = cn.item || cn;
+  const lines = (it.lines || []).map(ln => {
+    const l = { ...ln };
+    if (Number(l.qty)) {
+      l.qty = -Number(l.qty);
+      if (l.discountAmount) l.discountAmount = -Number(l.discountAmount);
+    } else {
+      if (l.salesUnitPrice) l.salesUnitPrice = -Number(l.salesUnitPrice);
+      if (l.amount) l.amount = -Number(l.amount);
+      if (l.discountAmount) l.discountAmount = -Number(l.discountAmount);
+    }
+    return l;
+  });
+  return { ...cn, _isCreditNote: true, item: { ...it, lines } };
+}
 let chartInstances = {}; // track Chart.js instances to destroy on re-render
 
 /* Index P&L accounts: record their keys (to validate receipt income lines) and
@@ -2045,19 +2105,15 @@ function invoiceTotal(inv) {
   }
   let total = 0;
   for (const ln of lines) {
-    const qty   = ln.qty   || 1;
-    const price = ln.salesUnitPrice || 0;
-    const disc  = ln.discountAmount || 0;
-    total += qty * price - disc;
+    const qty   = Number(ln.qty) || 1;
+    const price = Number(ln.salesUnitPrice) || 0;
+    let disc    = Number(ln.discountAmount) || 0;
+    if (!disc && ln.discountPercentage) disc = qty * price * (Number(ln.discountPercentage) / 100);
+    total += price ? (qty * price - disc) : (Number(ln.amount) || 0);
   }
 
   // ── Foreign → base currency conversion ──
-  const rate = Number(inv.item?.exchangeRate) || 0;
-  if (rate > 0 && rate !== 1) {
-    total = inv.item?.exchangeRateIsInverse ? (total / rate) : (total * rate);
-  }
-
-  return total;
+  return fxConvert(inv, total);
 }
 
 /* Group items by { year, month } → { year-month: { year, month, days: { day: total } } } */
@@ -2766,9 +2822,9 @@ function buildMainTabs() {
 
 /* Foreign → base currency conversion for a single value (mirrors invoiceTotal) */
 function fxConvert(inv, v) {
-  const rate = Number(inv.item?.exchangeRate) || 0;
-  if (rate > 0 && rate !== 1) return inv.item?.exchangeRateIsInverse ? (v / rate) : (v * rate);
-  return v;
+  if (!shouldConvert(inv)) return v;
+  const rate = Number(inv.item?.exchangeRate);
+  return inv.item?.exchangeRateIsInverse ? (v / rate) : (v * rate);
 }
 function lineItemKey(ln) { return ln.item || ln.inventoryItem || ln.itemKey || null; }
 function lineDesc(ln)    { return String(ln.lineDescription || ln.description || ln.itemName || '').trim(); }
@@ -2884,7 +2940,7 @@ function computeItemStats(invoices, receipts, sourceFilter) {
       srcTotals[source].rev += rev; srcTotals[source].qty += qty;
       counted = true;
     }
-    if (counted) srcTotals[source].docs.add(recId);
+    if (counted && !rec._isCreditNote) srcTotals[source].docs.add(recId);
   }
 
   if (sourceFilter !== 'receipt') for (const inv of invoices) { const l = inv.item?.lines || []; if (l.length) ingest(inv, 'invoice', inv.item?.issueDate, l, false); }
@@ -3650,7 +3706,7 @@ function buildCustomerAnalysis(filtered) {
     if (!byCustomer[name]) byCustomer[name] = { name, revenue: 0, invoices: 0, first: ts, last: ts };
     const row = byCustomer[name];
     row.revenue += invoiceTotal(inv);
-    row.invoices += 1;
+    row.invoices += inv._isCreditNote ? 0 : 1; // credit notes reduce revenue, not the invoice count
     row.first = Math.min(row.first, ts);
     row.last = Math.max(row.last, ts);
   }
