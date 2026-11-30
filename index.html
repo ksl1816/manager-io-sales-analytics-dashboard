@@ -11,7 +11,7 @@
 ═══════════════════════════════════════════════════ -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors *; form-action 'none'; base-uri 'self';">
 <meta name="referrer" content="no-referrer">
-<title>Sales Analysis — v2.4</title>
+<title>Sales Analysis — v2.5</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1140,7 +1140,7 @@ body {
   </div>
   <div class="hdr-divider"></div>
   <div class="hdr-meta">
-    <span class="hdr-badge badge-version">v2.4</span>
+    <span class="hdr-badge badge-version">v2.5</span>
     <span class="hdr-badge badge-readonly">GET · Read-Only</span>
     <span class="hdr-badge badge-security" onclick="openSecurityModal()" title="View active security checks">
       🔒 Secure
@@ -1222,7 +1222,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>Free tool · Paid custom development</span>
-      <span style="font-family:ui-monospace,monospace">v2.4</span>
+      <span style="font-family:ui-monospace,monospace">v2.5</span>
     </div>
   </div>
 </div>
@@ -1307,7 +1307,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>All checks run client-side, in your browser</span>
-      <span style="font-family:ui-monospace,monospace">v2.4</span>
+      <span style="font-family:ui-monospace,monospace">v2.5</span>
     </div>
   </div>
 </div>
@@ -1963,7 +1963,7 @@ let _plLoaded = false;
 let _accountGroupCache = {};        // P&L account key → its group key
 let _netReady = false;               // P&L groups + tax codes loaded
 let _salesBasis = 'gross';           // 'gross' (default, unchanged) | 'net' (matches P&L)
-try { if (localStorage.getItem('sa_sales_basis') === 'net') _salesBasis = 'net'; } catch (e) {}
+try { const b = localStorage.getItem('sa_sales_basis'); if (b === 'net' || b === 'incl') _salesBasis = b; } catch (e) {}
 let _incomeAccountKeys = new Set();  // P&L accounts under the income group(s)
 let _taxRates = {};                  // tax code key → rate %
 
@@ -2006,14 +2006,15 @@ function netLineCounts(ln) {
 }
 /* Net basis only: remove tax from a tax-inclusive line amount. */
 function netOfTax(rec, ln, v) {
-  if (_salesBasis !== 'net' || !_netReady || !ln.taxCode) return v;
+  if ((_salesBasis !== 'net' && _salesBasis !== 'incl') || !_netReady || !ln.taxCode) return v;
   // Invoices/credit notes: tax-inclusive only when amountsIncludeTax is set.
   // Receipts: tax-inclusive unless amountsAreTaxExclusive is set (Manager's default).
   const it = rec.item || {};
   const inclusive = it.issueDate ? !!it.amountsIncludeTax : !it.amountsAreTaxExclusive;
-  if (!inclusive) return v;
   const r = _taxRates[ln.taxCode] || 0;
-  return r ? v / (1 + r / 100) : v;
+  if (!r) return v;
+  if (_salesBasis === 'incl') return inclusive ? v : v * (1 + r / 100); // add tax where it was excluded
+  return inclusive ? v / (1 + r / 100) : v;                            // net: take tax out
 }
 function setSalesBasis(b) {
   _salesBasis = b;
@@ -2889,9 +2890,9 @@ function buildMainTabs() {
     <div class="main-tabs">${tabBtns}</div>
     <div class="topbar-right">
       ${srcToggle}
-      ${_netReady ? `<div class="topbar-src" title="Gross: as before (tax-inclusive, all invoice lines). Net: income accounts only, tax removed — matches the Profit & Loss statement.">
+      ${_netReady ? `<div class="topbar-src" title="Gross: as before (amounts as entered). Net: income accounts only, tax removed — matches the Profit & Loss statement. Incl. tax: all lines with tax included.">
         <span class="src-filter-lbl">Totals:</span>
-        <div class="seg"><button class="seg-btn ${_salesBasis==='gross'?'active':''}" onclick="setSalesBasis('gross')">Gross</button><button class="seg-btn ${_salesBasis==='net'?'active':''}" onclick="setSalesBasis('net')">Net (P&amp;L)</button></div>
+        <div class="seg"><button class="seg-btn ${_salesBasis==='gross'?'active':''}" onclick="setSalesBasis('gross')">Gross</button><button class="seg-btn ${_salesBasis==='net'?'active':''}" onclick="setSalesBasis('net')">Net (P&amp;L)</button><button class="seg-btn ${_salesBasis==='incl'?'active':''}" onclick="setSalesBasis('incl')">Incl. tax</button></div>
       </div>` : ''}
       <button class="print-sec-btn no-print" onclick="printReport()">🖨 Save as PDF</button>
     </div>
