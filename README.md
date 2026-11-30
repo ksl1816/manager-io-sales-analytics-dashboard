@@ -101,6 +101,12 @@ Only invoices of customers that have a foreign currency are converted. Invoices 
 
 ## 📝 Changelog
 
+### v2.2 — 2026-12-01 (optional setting, nothing changes by default)
+- **New, optional:** a **Totals: Gross | Net (P&L)** switch in the top bar. **Gross is the default and works exactly as before.**
+- **Net (P&L)** matches Manager's Profit & Loss statement: only lines posted to income accounts are counted (client funds, recharged fees and expense lines are left out) and tax is removed from tax-inclusive lines using each line's own tax code.
+- Income accounts are found automatically: top-level P&L groups named like Income / Revenue / Sales (otherwise the first top-level group).
+- Your choice is remembered in your browser. If tax codes or P&L groups cannot be loaded, the switch is simply hidden.
+
 ### v2.1 — 2026-12-01 (bug fixes)
 These fixes bring the dashboard totals closer to Manager's own sales figures. **Your totals may change after updating** — this is expected.
 
