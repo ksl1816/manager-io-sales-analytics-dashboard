@@ -95,9 +95,24 @@ Once installed inside Manager.io:
 
 This extension **does not hardcode any currency**. On load, it reads the currency code directly from your Manager.io invoice data when present and converts foreign-currency invoice line totals into your base currency automatically. If an invoice doesn't carry a usable exchange rate, it falls back to line totals as-recorded.
 
+Only invoices of customers that have a foreign currency are converted. Invoices of base-currency customers are never converted, even if an old exchange rate is still saved on them.
+
 ---
 
-## ⚠️ Disclaimer
+## 📝 Changelog
+
+### v2.1 — 2026-12-01 (bug fixes)
+These fixes bring the dashboard totals closer to Manager's own sales figures. **Your totals may change after updating** — this is expected.
+
+- **Fixed:** invoices of base-currency customers were multiplied by a leftover exchange rate saved on the invoice, which could inflate totals many times over. Now only foreign-currency customers' invoices are converted.
+- **Fixed:** credit notes are now subtracted from sales (as in Manager's reports). They reduce revenue but are not counted as invoices.
+- **Fixed:** invoice line discount % and lines with an amount but no unit price are now included in invoice totals (receipts already handled these).
+
+No other behaviour, layout or filter has changed.
+
+---
+
+
 
 This extension is an independent, community-built tool and is **not officially affiliated with or endorsed by Manager.io**. It is provided free of charge, as-is. Always verify financial figures against your Manager.io instance before relying on any output or reporting.
 
