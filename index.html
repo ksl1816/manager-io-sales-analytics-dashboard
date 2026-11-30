@@ -11,7 +11,7 @@
 ═══════════════════════════════════════════════════ -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors *; form-action 'none'; base-uri 'self';">
 <meta name="referrer" content="no-referrer">
-<title>Sales Analysis — v2.1</title>
+<title>Sales Analysis — v2.2</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1140,7 +1140,7 @@ body {
   </div>
   <div class="hdr-divider"></div>
   <div class="hdr-meta">
-    <span class="hdr-badge badge-version">v2.1</span>
+    <span class="hdr-badge badge-version">v2.2</span>
     <span class="hdr-badge badge-readonly">GET · Read-Only</span>
     <span class="hdr-badge badge-security" onclick="openSecurityModal()" title="View active security checks">
       🔒 Secure
@@ -1222,7 +1222,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>Free tool · Paid custom development</span>
-      <span style="font-family:ui-monospace,monospace">v2.1</span>
+      <span style="font-family:ui-monospace,monospace">v2.2</span>
     </div>
   </div>
 </div>
@@ -1307,7 +1307,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>All checks run client-side, in your browser</span>
-      <span style="font-family:ui-monospace,monospace">v2.1</span>
+      <span style="font-family:ui-monospace,monospace">v2.2</span>
     </div>
   </div>
 </div>
@@ -1687,6 +1687,8 @@ const ALLOWED_API_PREFIXES = [
   '/api4/profit-and-loss-statement-account',
   '/api4/customer',
   '/api4/credit-note',
+  '/api4/profit-and-loss-statement-group',
+  '/api4/tax-code',
 ];
 function assertSafePath(path) {
   if (typeof path !== 'string') throw new Error('Invalid path type');
@@ -1919,6 +1921,16 @@ async function loadAllRecords() {
       _custCurrencyLoaded = false; // fall back to previous behaviour
     }
 
+    // Optional "Net (P&L)" totals: P&L groups (to find income accounts) and
+    // tax codes (to take VAT out). Best effort — if either fails the option is hidden.
+    try {
+      const [grps, taxes] = await Promise.all([
+        getBatchList('/api4/profit-and-loss-statement-group-batch', () => {}),
+        getBatchList('/api4/tax-code-batch', () => {}),
+      ]);
+      indexNetBasis(grps, taxes);
+    } catch (e) { _netReady = false; }
+
     // Credit notes reduce sales, as in Manager's own reports.
     try {
       const cns = await getBatchList('/api4/credit-note-batch', () => {});
@@ -1948,6 +1960,58 @@ let _receiptsLoaded = false;
 let _plAccountKeys = new Set();      // keys/ids of Profit & Loss accounts
 let _accountNameCache = {};          // account uuid → { name, code }
 let _plLoaded = false;
+let _accountGroupCache = {};        // P&L account key → its group key
+let _netReady = false;               // P&L groups + tax codes loaded
+let _salesBasis = 'gross';           // 'gross' (default, unchanged) | 'net' (matches P&L)
+try { if (localStorage.getItem('sa_sales_basis') === 'net') _salesBasis = 'net'; } catch (e) {}
+let _incomeAccountKeys = new Set();  // P&L accounts under the income group(s)
+let _taxRates = {};                  // tax code key → rate %
+
+/* Find income accounts: top-level P&L groups named like income/revenue/sales
+   (else the first top-level group), then every account below them. */
+function indexNetBasis(groups, taxes) {
+  const gf = el => (el.item && typeof el.item === 'object') ? el.item : el;
+  const gk = el => el.key || el.id || gf(el).key || gf(el).id;
+  const parent = {}, tops = [];
+  for (const el of groups) {
+    const f = gf(el), k = gk(el);
+    if (!k) continue;
+    parent[k] = f.group || null;
+    if (!f.group) tops.push({ k, name: String(f.name || ''), pos: Number(f.position) || 0 });
+  }
+  let incomeTops = tops.filter(t => /income|revenue|sales|turnover|آمدن|آمدنی|ایرادات|إيرادات|مبيعات|ingresos|revenu/i.test(t.name)).map(t => t.k);
+  if (!incomeTops.length && tops.length) incomeTops = [tops.sort((a, b) => a.pos - b.pos)[0].k];
+  const isIncomeGroup = g => { for (let i = 0; g && i < 50; i++) { if (incomeTops.includes(g)) return true; g = parent[g]; } return false; };
+  _incomeAccountKeys = new Set();
+  for (const k in _accountGroupCache) if (isIncomeGroup(_accountGroupCache[k])) _incomeAccountKeys.add(k);
+  _taxRates = {};
+  for (const el of taxes) {
+    const f = gf(el), k = gk(el);
+    if (!k) continue;
+    const r = f.rate != null ? Number(f.rate) : (f.components || []).reduce((a, c) => a + (Number(c.componentRate) || 0), 0);
+    _taxRates[k] = Number(r) || 0;
+  }
+  _netReady = incomeTops.length > 0 && _incomeAccountKeys.size > 0;
+}
+
+/* Net basis only: does this line count as sales? Items always count; plain
+   account lines count only when the account is an income account. */
+function netLineCounts(ln) {
+  if (_salesBasis !== 'net' || !_netReady) return true;
+  if (lineItemKey(ln)) return true;
+  return !!(ln.account && _incomeAccountKeys.has(ln.account));
+}
+/* Net basis only: remove tax from a tax-inclusive line amount. */
+function netOfTax(rec, ln, v) {
+  if (_salesBasis !== 'net' || !_netReady || !rec.item?.amountsIncludeTax || !ln.taxCode) return v;
+  const r = _taxRates[ln.taxCode] || 0;
+  return r ? v / (1 + r / 100) : v;
+}
+function setSalesBasis(b) {
+  _salesBasis = b;
+  try { localStorage.setItem('sa_sales_basis', b); } catch (e) {}
+  renderWithFilters();
+}
 let _custCurrencyLoaded = false;     // true once customer currencies are known
 let _foreignCustomerKeys = new Set(); // customers that have a foreign currency
 
@@ -2004,6 +2068,7 @@ function indexPLAccounts(list) {
       if (!id) continue;
       _plAccountKeys.add(id);
       if (entry) _accountNameCache[id] = entry;
+      if (f.group) _accountGroupCache[id] = f.group;
     }
   }
 }
@@ -2109,7 +2174,8 @@ function invoiceTotal(inv) {
     const price = Number(ln.salesUnitPrice) || 0;
     let disc    = Number(ln.discountAmount) || 0;
     if (!disc && ln.discountPercentage) disc = qty * price * (Number(ln.discountPercentage) / 100);
-    total += price ? (qty * price - disc) : (Number(ln.amount) || 0);
+    if (!netLineCounts(ln)) continue;
+    total += netOfTax(inv, ln, price ? (qty * price - disc) : (Number(ln.amount) || 0));
   }
 
   // ── Foreign → base currency conversion ──
@@ -2815,6 +2881,10 @@ function buildMainTabs() {
     <div class="main-tabs">${tabBtns}</div>
     <div class="topbar-right">
       ${srcToggle}
+      ${_netReady ? `<div class="topbar-src" title="Gross: as before (tax-inclusive, all invoice lines). Net: income accounts only, tax removed — matches the Profit & Loss statement.">
+        <span class="src-filter-lbl">Totals:</span>
+        <div class="seg"><button class="seg-btn ${_salesBasis==='gross'?'active':''}" onclick="setSalesBasis('gross')">Gross</button><button class="seg-btn ${_salesBasis==='net'?'active':''}" onclick="setSalesBasis('net')">Net (P&amp;L)</button></div>
+      </div>` : ''}
       <button class="print-sec-btn no-print" onclick="printReport()">🖨 Save as PDF</button>
     </div>
   </div>`;
@@ -2844,6 +2914,7 @@ function isNonSalesReceiptLine(ln) { return NON_SALES_LINE_REFS.some(f => ln[f])
    When the P&L account list is loaded, plain account lines must belong to it
    (so loans/capital posted to balance-sheet accounts are excluded). */
 function receiptLineIsSale(ln) {
+  if (!netLineCounts(ln)) return false;
   if (lineItemKey(ln)) return true;
   if (isNonSalesReceiptLine(ln)) return false;
   if (ln.account) {
@@ -2861,7 +2932,7 @@ function lineRevenueBase(rec, ln) {
   let disc    = Number(ln.discountAmount) || 0;
   if (!disc && ln.discountPercentage) disc = qty * price * (Number(ln.discountPercentage) / 100);
   const base  = (qty && price) ? (qty * price - disc) : (Number(ln.amount) || 0);
-  return fxConvert(rec, base);
+  return fxConvert(rec, netOfTax(rec, ln, base));
 }
 
 /* Filter receipts by the active date filters (receipts use `date`) */
@@ -2911,6 +2982,7 @@ function computeItemStats(invoices, receipts, sourceFilter) {
 
     for (const ln of lines) {
       if (isReceipt && !receiptLineIsSale(ln)) continue;
+      if (!isReceipt && !netLineCounts(ln)) continue;
       const ik   = lineItemKey(ln);
       const acct = (!ik && ln.account) ? ln.account : null;
       const desc = lineDesc(ln);
