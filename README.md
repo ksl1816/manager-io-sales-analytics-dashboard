@@ -101,6 +101,9 @@ Only invoices of customers that have a foreign currency are converted. Invoices 
 
 ## 📝 Changelog
 
+### v2.5 — 2026-12-01 (optional setting, nothing changes by default)
+- **New, optional:** a third Totals option, **Incl. tax**. It shows every line with tax included — tax is added to lines entered as tax-exclusive, using each line's own tax code. **Gross stays the default and is unchanged.**
+
 ### v2.4 — 2026-12-01 (bug fix, Net (P&L) only)
 - **Fixed:** in Net (P&L) mode, tax is now also removed from cash receipts. Manager treats receipt amounts as tax-inclusive unless "amounts are tax exclusive" is ticked; the dashboard now does the same. Gross is unchanged.
 
