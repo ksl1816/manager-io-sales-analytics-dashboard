@@ -11,7 +11,7 @@
 ═══════════════════════════════════════════════════ -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors *; form-action 'none'; base-uri 'self';">
 <meta name="referrer" content="no-referrer">
-<title>Sales Analysis — v2.2</title>
+<title>Sales Analysis — v2.3</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1140,7 +1140,7 @@ body {
   </div>
   <div class="hdr-divider"></div>
   <div class="hdr-meta">
-    <span class="hdr-badge badge-version">v2.2</span>
+    <span class="hdr-badge badge-version">v2.3</span>
     <span class="hdr-badge badge-readonly">GET · Read-Only</span>
     <span class="hdr-badge badge-security" onclick="openSecurityModal()" title="View active security checks">
       🔒 Secure
@@ -1222,7 +1222,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>Free tool · Paid custom development</span>
-      <span style="font-family:ui-monospace,monospace">v2.2</span>
+      <span style="font-family:ui-monospace,monospace">v2.3</span>
     </div>
   </div>
 </div>
@@ -1307,7 +1307,7 @@ body {
     </div>
     <div class="modal-footer">
       <span>All checks run client-side, in your browser</span>
-      <span style="font-family:ui-monospace,monospace">v2.2</span>
+      <span style="font-family:ui-monospace,monospace">v2.3</span>
     </div>
   </div>
 </div>
@@ -1979,8 +1979,11 @@ function indexNetBasis(groups, taxes) {
     parent[k] = f.group || null;
     if (!f.group) tops.push({ k, name: String(f.name || ''), pos: Number(f.position) || 0 });
   }
-  let incomeTops = tops.filter(t => /income|revenue|sales|turnover|آمدن|آمدنی|ایرادات|إيرادات|مبيعات|ingresos|revenu/i.test(t.name)).map(t => t.k);
-  if (!incomeTops.length && tops.length) incomeTops = [tops.sort((a, b) => a.pos - b.pos)[0].k];
+  // Only ONE top group counts (like the P&L "Income" total): the first
+  // matching name by position, else the first top-level group.
+  tops.sort((a, b) => a.pos - b.pos);
+  const match = tops.find(t => /income|revenue|sales|turnover|آمدن|آمدنی|ایرادات|إيرادات|مبيعات|ingresos|revenu/i.test(t.name));
+  const incomeTops = match ? [match.k] : (tops.length ? [tops[0].k] : []);
   const isIncomeGroup = g => { for (let i = 0; g && i < 50; i++) { if (incomeTops.includes(g)) return true; g = parent[g]; } return false; };
   _incomeAccountKeys = new Set();
   for (const k in _accountGroupCache) if (isIncomeGroup(_accountGroupCache[k])) _incomeAccountKeys.add(k);
@@ -2927,7 +2930,8 @@ function receiptLineIsSale(ln) {
 /* Line value in base currency. Uses qty×price−discount, falling back to the
    line amount for lines without qty/price (e.g. account-based cash sales). */
 function lineRevenueBase(rec, ln) {
-  const qty   = Number(ln.qty) || 0;
+  // A priced line with an empty qty is 1 unit (as Manager and the Overview total treat it)
+  const qty   = Number(ln.qty) || (Number(ln.salesUnitPrice) ? 1 : 0);
   const price = Number(ln.salesUnitPrice) || 0;
   let disc    = Number(ln.discountAmount) || 0;
   if (!disc && ln.discountPercentage) disc = qty * price * (Number(ln.discountPercentage) / 100);
