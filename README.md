@@ -101,6 +101,10 @@ Only invoices of customers that have a foreign currency are converted. Invoices 
 
 ## 📝 Changelog
 
+### v2.7 — 2026-12-15 (design only)
+- **New look for the opening page:** when the link is opened outside Manager.io (in a normal browser tab), the install steps now use the KSL Solutions standard design. The steps, the Copy Link button and the WhatsApp help are the same. Nothing changes inside Manager.io.
+- **Website link updated:** the "Visit Our Website" button now points to kslsolutions.net.
+
 ### v2.6 — 2026-12-14 (link only)
 - **New:** the opening page (shown when the link is opened outside the program) now links to kslsolutions.net. Nothing else changed.
 
