@@ -101,6 +101,9 @@ Only invoices of customers that have a foreign currency are converted. Invoices 
 
 ## 📝 Changelog
 
+### v2.6 — 2026-12-14 (link only)
+- **New:** the opening page (shown when the link is opened outside the program) now links to kslsolutions.net. Nothing else changed.
+
 ### v2.5 — 2026-12-01 (optional setting, nothing changes by default)
 - **New, optional:** a third Totals option, **Incl. tax**. It shows every line with tax included — tax is added to lines entered as tax-exclusive, using each line's own tax code. **Gross stays the default and is unchanged.**
 
