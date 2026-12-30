@@ -101,6 +101,11 @@ Only invoices of customers that have a foreign currency are converted. Invoices 
 
 ## 📝 Changelog
 
+### v2.7.1 — 2026-12-30 (README and version number only)
+- **Added:** the KSL Solutions website, kslsolutions.net, under Author.
+- **Fixed:** the Disclaimer section was missing its heading.
+- **Version:** the version shown in the extension is now v2.7.1. Nothing else changed in the extension.
+
 ### v2.7 — 2026-12-15 (design only)
 - **New look for the opening page:** when the link is opened outside Manager.io (in a normal browser tab), the install steps now use the KSL Solutions standard design. The steps, the Copy Link button and the WhatsApp help are the same. Nothing changes inside Manager.io.
 - **Website link updated:** the "Visit Our Website" button now points to kslsolutions.net.
@@ -135,7 +140,7 @@ No other behaviour, layout or filter has changed.
 
 ---
 
-
+## ⚠️ Disclaimer
 
 This extension is an independent, community-built tool and is **not officially affiliated with or endorsed by Manager.io**. It is provided free of charge, as-is. Always verify financial figures against your Manager.io instance before relying on any output or reporting.
 
@@ -158,5 +163,7 @@ Free to use, modify, and share. Attribution appreciated but not required.
 ## 👤 Author
 
 **ksl1816** — [github.com/ksl1816](https://github.com/ksl1816)
+
+**Website:** [kslsolutions.net](https://kslsolutions.net/) — KSL Solutions, custom Manager.io extensions and support
 
 *Contributions, bug reports, and feature suggestions are welcome — open an issue or pull request.*
